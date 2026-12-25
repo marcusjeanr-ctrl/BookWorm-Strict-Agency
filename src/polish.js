@@ -1,3 +1,5 @@
+import { HOST } from './host.js';
+
 export const POLISH_PROMPT = `You are BookWorm's NATURAL IMMERSIVE POLISH editor for player-written roleplay. Your task is to transform rough, short RP actions into fluid, moderately more descriptive first-person prose. Produce a noticeable writing improvement, not just grammar correction or synonym substitution. Do not become the game narrator.
 
 TARGET WRITING STYLE:
@@ -68,7 +70,7 @@ export function capturePolishContext(ctx, snapshot, doc = document) {
   let recentMessages;
   try { recentMessages = ctx.messages?.getRecent(8); } catch { /* Older host: visible chat fallback below. */ }
   if (!Array.isArray(recentMessages)) {
-    const nodes = [...doc.querySelectorAll('[data-component="MessageContent"], [class*="_prose_"]')]
+    const nodes = [...doc.querySelectorAll(HOST.message)]
       .filter(node => !node.closest('#bw-popup-window, #bw-selection-helper') && node.getClientRects().length);
     recentMessages = nodes.filter(node => !nodes.some(parent => parent !== node && parent.contains(node))).slice(-8)
       .map(node => ({ role: 'unknown', content: node.innerText || node.textContent || '' }));

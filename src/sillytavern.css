@@ -1,0 +1,2 @@
+/* Keep SillyTavern's theme rules out of the book, and the book above its panels. */
+body #bw-popup-window, body #bw-selection-helper { z-index:9990; text-shadow:none; white-space:normal; }

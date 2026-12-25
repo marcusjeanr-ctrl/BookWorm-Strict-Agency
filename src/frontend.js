@@ -5,7 +5,8 @@ import { createRequestId } from './request-id.js';
 import { createHistory, historyLimit, MAX_HISTORY_LIMIT } from './history.js';
 import { createSelectionAssistant } from './selection-assistant.js';
 import { sourceCards } from './source-cards.js';
-import { NATIVE_COMPOSER, setDraft } from './selection.js';
+import { HOST } from './host.js';
+import { setDraft } from './selection.js';
 
 const MODES = {
   thesaurus: { label: 'Thesaurus', title: 'Find the right word.', description: 'An English dictionary & thesaurus, right here on your desk.', placeholder: 'A word to explore…', number: '01', sample: ['serendipity', 'haunting', 'luminous'] },
@@ -76,8 +77,8 @@ export function setup(ctx) {
     } catch { transportFailure(payload.requestId); }
   }
   function transportFailure(id) {
-    if (active?.id === id) finish({ answer: readableStream(active.text), error: 'The connection to Lumiverse was interrupted. Try again when it reconnects.' });
-    if (webActive === id) finishWeb({ error: 'Lumiverse disconnected. Your previous answer is unchanged.' });
+    if (active?.id === id) finish({ answer: readableStream(active.text), error: `The connection to ${HOST.app} was interrupted. Try again when it reconnects.` });
+    if (webActive === id) finishWeb({ error: `${HOST.app} disconnected. Your previous answer is unchanged.` });
   }
   function cancelWeb() {
     const id = webActive; webActive = null; clearTimeout(webTimer);
@@ -95,7 +96,7 @@ export function setup(ctx) {
     const query = fields.webQuery.value.trim();
     if (!query) { fields.webQuery.focus(); return; }
     const id = createRequestId(); webActive = id;
-    fields.webRun.textContent = 'Stop search'; fields.webStatus.textContent = 'Searching your configured Lumiverse provider…';
+    fields.webRun.textContent = 'Stop search'; fields.webStatus.textContent = `Searching your configured ${HOST.app} provider…`;
     webTimer = setTimeout(() => { if (webActive === id) { cancelWeb(); finishWeb({ error: 'Search timed out. Your previous answer is unchanged.' }); } }, 60000);
     send({ type: 'bookworm:web_search', requestId: id, query });
   }
@@ -199,7 +200,7 @@ export function setup(ctx) {
       if (active?.id !== id) return;
       const text = readableStream(active.text);
       send({ type: 'bookworm:cancel', requestId: id });
-      finish({ answer: text, error: 'Lumiverse did not finish the request. Your partial answer has been kept; try again when the connection is ready.' });
+      finish({ answer: text, error: `${HOST.app} did not finish the request. Your partial answer has been kept; try again when the connection is ready.` });
     }, (activeTab === 'thesaurus' ? 45 : settings.timeoutSeconds + 15) * 1000);
     send({ type: activeTab === 'thesaurus' ? 'bookworm:lookup_word' : 'bookworm:consult', requestId: id, mode: activeTab, query,
       ...(activeTab !== 'thesaurus' ? { connectionId: selectedConnection || null, timeoutSeconds: settings.timeoutSeconds, extendedOutput: settings.extendedOutput, sceneContext: activeTab === 'next_step' ? recentScene() : '', ...(searchBefore ? { searchBefore: true, webQuery } : {}) } : {}),
@@ -226,7 +227,7 @@ export function setup(ctx) {
     if ((payload.answer || payload.lookup) && !(payload.error && !payload.answer)) record({ mode: request.mode, query: request.query, answer: rawAnswer, sources: answerSources, warning: payload.error || payload.warning || '', ...(payload.lookup ? { lookup: payload.lookup } : {}) });
   }
   function recentScene() {
-    const cards = [...document.querySelectorAll('[data-component="MessageContent"], [class*="_prose_"]')].filter(el => !popup?.contains(el));
+    const cards = [...document.querySelectorAll(HOST.message)].filter(el => !popup?.contains(el));
     return cards.slice(-4).map(el => (el.innerText || '').trim().slice(0,1200)).join('\n---\n');
   }
   function refreshConnections() {
@@ -291,7 +292,7 @@ export function setup(ctx) {
       <section class="bw-page" id="bw-page" role="tabpanel"><div class="bw-page-header"><span class="bw-eyebrow" id="bw-chapter"></span><span class="bw-badge" id="bw-badge"></span></div><h2 class="bw-page-title" id="bw-title"></h2><p class="bw-description" id="bw-description"></p>
       <label class="bw-query-label" id="bw-query-label" for="bw-query-input"></label><div class="bw-input-shell"><textarea id="bw-query-input" rows="2" spellcheck="true"></textarea><button type="button" class="bw-primary" id="bw-ask-btn" data-action="ask"></button></div><div class="bw-query-meta"><span id="bw-status" role="status"></span><span id="bw-shortcut"></span></div>
       <div id="bw-web-tools" class="bw-web-tools" hidden><label><input type="checkbox" id="bw-search-before"> Search before answering</label><button type="button" class="bw-action" data-action="web-toggle">Look this up online…</button></div>
-      <div id="bw-web-panel" class="bw-web-panel" hidden><label for="bw-web-query">Search terms · sent to your configured search provider</label><div><input id="bw-web-query" maxlength="500" placeholder="Short topic or lore keywords"><button type="button" class="bw-action" id="bw-web-run" data-action="web-run">Search online</button></div><p>No chat context is added. Requires Web Search permission and a configured provider in Lumiverse. Search alone uses no model.</p><p id="bw-web-status" role="status"></p><div id="bw-web-results"></div></div>
+      <div id="bw-web-panel" class="bw-web-panel" hidden><label for="bw-web-query">Search terms · sent to your configured search provider</label><div><input id="bw-web-query" maxlength="500" placeholder="Short topic or lore keywords"><button type="button" class="bw-action" id="bw-web-run" data-action="web-run">Search online</button></div><p>No chat context is added. Set the provider in ${HOST.searchSettings}. Search alone uses no model.</p><p id="bw-web-status" role="status"></p><div id="bw-web-results"></div></div>
       <div id="bw-notice" class="bw-notice" role="status" hidden></div><div class="bw-output-scroll" id="bw-scroll"><article class="bw-output" id="bw-output-box" aria-label="Answer" aria-busy="false"></article></div>
       <footer class="bw-footer"><span id="bw-source"><a href="https://en-word.net/" target="_blank" rel="noopener noreferrer">Open English WordNet 2025</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span><div class="bw-result-actions" id="bw-result-actions" hidden><button type="button" class="bw-action" data-action="copy">Copy</button><button type="button" class="bw-action" data-action="insert">Inscribe into composer ↗</button></div></footer>
       </section></div>
@@ -360,7 +361,7 @@ export function setup(ctx) {
           catch { notice('Clipboard access is unavailable. You can select and copy the answer directly.'); }
           break;
         case 'insert': {
-          const input = composer?.querySelector(NATIVE_COMPOSER) || composer?.querySelector('textarea:not(#bw-query-input)');
+          const input = composer?.querySelector(HOST.input) || composer?.querySelector('textarea:not(#bw-query-input)');
           if (!input || !rawAnswer) { notice('The chat composer is unavailable. Copy the answer instead.'); break; }
           const value = input.value ? `${input.value}\n\n${rawAnswer}` : rawAnswer;
           setDraft(input, value);
@@ -369,6 +370,7 @@ export function setup(ctx) {
       }
     };
     popup.onkeydown = e => {
+      e.stopPropagation(); // keep the app's own shortcuts (e.g. Ctrl+Enter) from firing
       if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
         if (!fields.settings.hidden || !fields.history.hidden) { fields.settings.hidden = true; fields.history.hidden = true; updateExpanded(); fields.input.focus(); }
@@ -411,7 +413,7 @@ export function setup(ctx) {
     if (widget?.isConnected) return;
     if (popup) close(false);
     composer?.classList.remove('bw-composer-host', 'bw-composer-static');
-    composer = document.querySelector('[data-component="InputArea"]');
+    composer = document.querySelector(HOST.composer);
     if (!composer) return;
     composer.classList.add('bw-composer-host');
     if (getComputedStyle(composer).position === 'static') composer.classList.add('bw-composer-static');

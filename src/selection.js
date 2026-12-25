@@ -1,4 +1,3 @@
-export const NATIVE_COMPOSER = 'textarea[name="chat-message"]';
 export function selectedKind(text) {
   const value = text.trim();
   if (/^[\p{L}\p{M}]+(?:[’'\-][\p{L}\p{M}]+)*$/u.test(value) && value.length <= 100) return 'word';

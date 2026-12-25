@@ -211,8 +211,16 @@ function createHistory({ read, write, isValid, limit = DEFAULT_HISTORY_LIMIT }) 
   };
 }
 
+// src/host.js
+var HOST = {
+  app: "Lumiverse",
+  composer: '[data-component="InputArea"]',
+  input: 'textarea[name="chat-message"]',
+  message: '[data-component="MessageContent"], [class*="_prose_"]',
+  searchSettings: "Lumiverse Settings \u2192 Web Search"
+};
+
 // src/selection.js
-var NATIVE_COMPOSER = 'textarea[name="chat-message"]';
 function selectedKind(text) {
   const value = text.trim();
   if (/^[\p{L}\p{M}]+(?:[’'\-][\p{L}\p{M}]+)*$/u.test(value) && value.length <= 100) return "word";
@@ -286,7 +294,7 @@ function capturePolishContext(ctx, snapshot, doc = document) {
   } catch {
   }
   if (!Array.isArray(recentMessages)) {
-    const nodes = [...doc.querySelectorAll('[data-component="MessageContent"], [class*="_prose_"]')].filter((node) => !node.closest("#bw-popup-window, #bw-selection-helper") && node.getClientRects().length);
+    const nodes = [...doc.querySelectorAll(HOST.message)].filter((node) => !node.closest("#bw-popup-window, #bw-selection-helper") && node.getClientRects().length);
     recentMessages = nodes.filter((node) => !nodes.some((parent) => parent !== node && parent.contains(node))).slice(-8).map((node) => ({ role: "unknown", content: node.innerText || node.textContent || "" }));
   } else {
     recentMessages = recentMessages.map((row) => ({ role: row.role || (row.is_user === true ? "user" : row.is_user === false ? "assistant" : "unknown"), name: row.name, content: row.content }));
@@ -299,14 +307,13 @@ function capturePolishContext(ctx, snapshot, doc = document) {
 }
 
 // src/selection-assistant.js
-var MESSAGE = '[data-component="MessageContent"], [class*="_prose_"]';
 var OWN = "#bw-selection-helper, #bw-popup-window, #bw-corner-widget";
 function createSelectionAssistant({ ctx, getComposer, getWidget, getSettings, getConnection, getTheme, bookOpen, openBook, perk }) {
   let panel, snapshot, dismissed, active, timer, debounce, undo, composing = false, revision = 0, epoch = 0, lastScope = "", lastInput;
   let applied = false, answer = "";
   const cache = /* @__PURE__ */ new Map(), lifetime = new AbortController();
   const on = (el, name, fn) => el.addEventListener(name, fn, { signal: lifetime.signal });
-  const input = () => getComposer()?.querySelector(NATIVE_COMPOSER);
+  const input = () => getComposer()?.querySelector(HOST.input);
   function scope() {
     const host = getComposer();
     const markers = [...host?.querySelectorAll('[data-spindle-scope^="chat:"]') || []];
@@ -328,9 +335,9 @@ function createSelectionAssistant({ ctx, getComposer, getWidget, getSettings, ge
   }
   function send(payload) {
     try {
-      Promise.resolve(ctx.sendToBackend(payload)).catch(() => receive({ type: "bookworm:result", requestId: payload.requestId, error: "Lumiverse disconnected. Your draft was not changed." }));
+      Promise.resolve(ctx.sendToBackend(payload)).catch(() => receive({ type: "bookworm:result", requestId: payload.requestId, error: `${HOST.app} disconnected. Your draft was not changed.` }));
     } catch {
-      receive({ type: "bookworm:result", requestId: payload.requestId, error: "Lumiverse disconnected. Your draft was not changed." });
+      receive({ type: "bookworm:result", requestId: payload.requestId, error: `${HOST.app} disconnected. Your draft was not changed.` });
     }
   }
   function cancel() {
@@ -395,6 +402,9 @@ function createSelectionAssistant({ ctx, getComposer, getWidget, getSettings, ge
       ${draft ? '<p class="bw-help-disclosure">Polish develops novel-like prose using your persona, recent chat, and nearby draft text. It keeps the same POV and events, replaces only this selection, and offers Undo.</p>' : ""}
       <form class="bw-help-form" hidden><label for="bw-help-direction"></label><input id="bw-help-direction" maxlength="1000" autocomplete="off"><p class="bw-help-disclosure"></p><button type="submit">Continue</button></form>
       <div class="bw-help-actions"><button type="button" data-help="copy" hidden>Copy result</button><button type="button" data-help="undo" hidden>Undo replacement</button></div>`;
+    panel.onkeydown = (e) => {
+      if (e.key !== "Escape") e.stopPropagation();
+    };
     document.body.append(panel);
     theme();
     perk(true);
@@ -469,7 +479,7 @@ function createSelectionAssistant({ ctx, getComposer, getWidget, getSettings, ge
         field.maxLength = action === "web" ? 500 : 1e3;
         field.value = action === "web" && s.kind === "word" ? s.text : "";
         field.placeholder = action === "web" ? "e.g. Baldur\u2019s Gate mind flayer lore" : action === "translate" ? "e.g. French" : "e.g. A weary cowboy telling the story";
-        form.querySelector(".bw-help-disclosure").textContent = action === "web" ? "Uses your configured Lumiverse search provider. No draft or chat context is added." : draft ? "AI will replace only the captured selection when complete, if the draft is unchanged. Undo is available. Nothing is sent as a chat message." : "Sends the selected passage to your writing model. The result stays here.";
+        form.querySelector(".bw-help-disclosure").textContent = action === "web" ? `Uses your configured ${HOST.app} search provider. No draft or chat context is added.` : draft ? "AI will replace only the captured selection when complete, if the draft is unchanged. Undo is available. Nothing is sent as a chat message." : "Sends the selected passage to your writing model. The result stays here.";
         form.querySelector("button").textContent = action === "web" ? "Search online" : draft ? "Transform selection" : "Translate passage";
         field.focus();
         position();
@@ -596,8 +606,8 @@ ${snapshot.text}` : snapshot.text,
       const selection = document.getSelection();
       if (selection && !selection.isCollapsed && selection.rangeCount) {
         const start = selection.anchorNode?.parentElement, end = selection.focusNode?.parentElement;
-        const message = start?.closest(MESSAGE);
-        if (!start?.closest(OWN) && message && message === end?.closest(MESSAGE) && message.isConnected) s = { origin: "chat", node: message, text: selection.toString(), epoch };
+        const message = start?.closest(HOST.message);
+        if (!start?.closest(OWN) && message && message === end?.closest(HOST.message) && message.isConnected) s = { origin: "chat", node: message, text: selection.toString(), epoch };
       }
     }
     if (!s?.text.trim()) {
@@ -772,8 +782,8 @@ function setup(ctx) {
     }
   }
   function transportFailure(id) {
-    if (active?.id === id) finish({ answer: readableStream(active.text), error: "The connection to Lumiverse was interrupted. Try again when it reconnects." });
-    if (webActive === id) finishWeb({ error: "Lumiverse disconnected. Your previous answer is unchanged." });
+    if (active?.id === id) finish({ answer: readableStream(active.text), error: `The connection to ${HOST.app} was interrupted. Try again when it reconnects.` });
+    if (webActive === id) finishWeb({ error: `${HOST.app} disconnected. Your previous answer is unchanged.` });
   }
   function cancelWeb() {
     const id = webActive;
@@ -803,7 +813,7 @@ function setup(ctx) {
     const id = createRequestId();
     webActive = id;
     fields.webRun.textContent = "Stop search";
-    fields.webStatus.textContent = "Searching your configured Lumiverse provider\u2026";
+    fields.webStatus.textContent = `Searching your configured ${HOST.app} provider\u2026`;
     webTimer = setTimeout(() => {
       if (webActive === id) {
         cancelWeb();
@@ -942,7 +952,7 @@ ${entry.definition}${entry.examples.length ? "\n" + entry.examples.map((s) => `>
       if (active?.id !== id) return;
       const text = readableStream(active.text);
       send({ type: "bookworm:cancel", requestId: id });
-      finish({ answer: text, error: "Lumiverse did not finish the request. Your partial answer has been kept; try again when the connection is ready." });
+      finish({ answer: text, error: `${HOST.app} did not finish the request. Your partial answer has been kept; try again when the connection is ready.` });
     }, (activeTab === "thesaurus" ? 45 : settings.timeoutSeconds + 15) * 1e3);
     send({
       type: activeTab === "thesaurus" ? "bookworm:lookup_word" : "bookworm:consult",
@@ -975,7 +985,7 @@ ${entry.definition}${entry.examples.length ? "\n" + entry.examples.map((s) => `>
     if ((payload.answer || payload.lookup) && !(payload.error && !payload.answer)) record({ mode: request.mode, query: request.query, answer: rawAnswer, sources: answerSources, warning: payload.error || payload.warning || "", ...payload.lookup ? { lookup: payload.lookup } : {} });
   }
   function recentScene() {
-    const cards = [...document.querySelectorAll('[data-component="MessageContent"], [class*="_prose_"]')].filter((el) => !popup?.contains(el));
+    const cards = [...document.querySelectorAll(HOST.message)].filter((el) => !popup?.contains(el));
     return cards.slice(-4).map((el) => (el.innerText || "").trim().slice(0, 1200)).join("\n---\n");
   }
   function refreshConnections() {
@@ -1064,7 +1074,7 @@ ${entry.definition}${entry.examples.length ? "\n" + entry.examples.map((s) => `>
       <section class="bw-page" id="bw-page" role="tabpanel"><div class="bw-page-header"><span class="bw-eyebrow" id="bw-chapter"></span><span class="bw-badge" id="bw-badge"></span></div><h2 class="bw-page-title" id="bw-title"></h2><p class="bw-description" id="bw-description"></p>
       <label class="bw-query-label" id="bw-query-label" for="bw-query-input"></label><div class="bw-input-shell"><textarea id="bw-query-input" rows="2" spellcheck="true"></textarea><button type="button" class="bw-primary" id="bw-ask-btn" data-action="ask"></button></div><div class="bw-query-meta"><span id="bw-status" role="status"></span><span id="bw-shortcut"></span></div>
       <div id="bw-web-tools" class="bw-web-tools" hidden><label><input type="checkbox" id="bw-search-before"> Search before answering</label><button type="button" class="bw-action" data-action="web-toggle">Look this up online\u2026</button></div>
-      <div id="bw-web-panel" class="bw-web-panel" hidden><label for="bw-web-query">Search terms \xB7 sent to your configured search provider</label><div><input id="bw-web-query" maxlength="500" placeholder="Short topic or lore keywords"><button type="button" class="bw-action" id="bw-web-run" data-action="web-run">Search online</button></div><p>No chat context is added. Requires Web Search permission and a configured provider in Lumiverse. Search alone uses no model.</p><p id="bw-web-status" role="status"></p><div id="bw-web-results"></div></div>
+      <div id="bw-web-panel" class="bw-web-panel" hidden><label for="bw-web-query">Search terms \xB7 sent to your configured search provider</label><div><input id="bw-web-query" maxlength="500" placeholder="Short topic or lore keywords"><button type="button" class="bw-action" id="bw-web-run" data-action="web-run">Search online</button></div><p>No chat context is added. Set the provider in ${HOST.searchSettings}. Search alone uses no model.</p><p id="bw-web-status" role="status"></p><div id="bw-web-results"></div></div>
       <div id="bw-notice" class="bw-notice" role="status" hidden></div><div class="bw-output-scroll" id="bw-scroll"><article class="bw-output" id="bw-output-box" aria-label="Answer" aria-busy="false"></article></div>
       <footer class="bw-footer"><span id="bw-source"><a href="https://en-word.net/" target="_blank" rel="noopener noreferrer">Open English WordNet 2025</a> \xB7 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></span><div class="bw-result-actions" id="bw-result-actions" hidden><button type="button" class="bw-action" data-action="copy">Copy</button><button type="button" class="bw-action" data-action="insert">Inscribe into composer \u2197</button></div></footer>
       </section></div>
@@ -1180,7 +1190,7 @@ ${entry.definition}${entry.examples.length ? "\n" + entry.examples.map((s) => `>
           }
           break;
         case "insert": {
-          const input = composer?.querySelector(NATIVE_COMPOSER) || composer?.querySelector("textarea:not(#bw-query-input)");
+          const input = composer?.querySelector(HOST.input) || composer?.querySelector("textarea:not(#bw-query-input)");
           if (!input || !rawAnswer) {
             notice("The chat composer is unavailable. Copy the answer instead.");
             break;
@@ -1196,6 +1206,7 @@ ${rawAnswer}` : rawAnswer;
       }
     };
     popup.onkeydown = (e) => {
+      e.stopPropagation();
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -1262,7 +1273,7 @@ ${rawAnswer}` : rawAnswer;
     if (widget?.isConnected) return;
     if (popup) close(false);
     composer?.classList.remove("bw-composer-host", "bw-composer-static");
-    composer = document.querySelector('[data-component="InputArea"]');
+    composer = document.querySelector(HOST.composer);
     if (!composer) return;
     composer.classList.add("bw-composer-host");
     if (getComputedStyle(composer).position === "static") composer.classList.add("bw-composer-static");

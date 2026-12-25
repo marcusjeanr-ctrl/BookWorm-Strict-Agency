@@ -1,0 +1,10 @@
+{
+  "display_name": "BookWorm Strict Agency",
+  "loading_order": 100,
+  "js": "dist/sillytavern.js",
+  "css": "src/sillytavern.css",
+  "author": "angyaruo, Finserrr",
+  "version": "2.2.8",
+  "homePage": "https://github.com/marcusjeanr-ctrl/BookWorm-Strict-Agency",
+  "auto_update": false
+}

@@ -137,6 +137,15 @@ async function searchWeb(api, query, userId, wait) {
   return sources;
 }
 
+// src/host.js
+var HOST = {
+  app: "Lumiverse",
+  composer: '[data-component="InputArea"]',
+  input: 'textarea[name="chat-message"]',
+  message: '[data-component="MessageContent"], [class*="_prose_"]',
+  searchSettings: "Lumiverse Settings \u2192 Web Search"
+};
+
 // src/polish.js
 var POLISH_PROMPT = `You are BookWorm's NATURAL IMMERSIVE POLISH editor for player-written roleplay. Your task is to transform rough, short RP actions into fluid, moderately more descriptive first-person prose. Produce a noticeable writing improvement, not just grammar correction or synonym substitution. Do not become the game narrator.
 
@@ -364,7 +373,7 @@ ${JSON.stringify(sources.map((source, i) => ({ number: i + 1, ...source })))}` }
       send({ answer, complete, sources, warning: limited ? "The model reached its output limit. Enable Extended answers in book settings, or ask for a shorter passage." : filtered ? "The provider stopped this response through its content filter." : !complete && answer ? "The provider did not confirm a complete response. Your draft was not changed." : "", error: !answer ? "The model returned no readable answer. Try another connection." : void 0 });
     } catch (error) {
       if (!signal.aborted) api.log.error("BookWorm request failed:", error);
-      const reason = request.timedOut ? `The request reached the ${timeoutSeconds}-second limit. ${isLookup ? "Try updating or reinstalling the dictionary data." : isSearch ? "Check your provider in Lumiverse Settings \u2192 Web Search or try narrower terms." : "You can increase the wait in book settings."}` : request.cancelled ? "Stopped. The answer received so far is kept below." : isLookup ? "The local dictionary could not be read. Update or reinstall BookWorm to restore its bundled data." : error?.message || "Buggy could not finish this request.";
+      const reason = request.timedOut ? `The request reached the ${timeoutSeconds}-second limit. ${isLookup ? "Try updating or reinstalling the dictionary data." : isSearch ? `Check your provider in ${HOST.searchSettings} or try narrower terms.` : "You can increase the wait in book settings."}` : request.cancelled ? "Stopped. The answer received so far is kept below." : isLookup ? "The local dictionary could not be read. Update or reinstall BookWorm to restore its bundled data." : error?.message || "Buggy could not finish this request.";
       answer = cleanAnswer(answer);
       send({ answer, complete: false, sources, ...answer ? { warning: reason } : { error: reason } });
     } finally {

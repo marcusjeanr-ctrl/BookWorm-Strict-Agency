@@ -112,6 +112,18 @@ a model can sound confident and still be wrong, so research is an explicit choic
 Host API references: [Web Search](https://docs.lumiverse.chat/backend-api/web-search/)
 and [Generation](https://docs.lumiverse.chat/backend-api/generation/).
 
+## SillyTavern
+
+The same repo also installs in SillyTavern: **Extensions → Install extension**,
+paste this repo's URL, then reload the page. Buggy sits above the chat box.
+
+- Pick the writing model under **Book settings**: your current connection, or any
+  Connection Profile. With Current, BookWorm waits for a running reply to finish.
+- Online search is off until you choose Tavily, Serper or SearXNG under
+  **Extensions → BookWorm**.
+- Answers appear all at once instead of streaming, so BookWorm can tell when a
+  model was cut off and leave your draft alone.
+
 ## Install or update
 
 1. In Lumiverse, open **Settings → Extensions** and install from

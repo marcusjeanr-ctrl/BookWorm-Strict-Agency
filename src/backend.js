@@ -1,5 +1,6 @@
 import { createDictionary } from './dictionary.js';
 import { searchWeb } from './web-search.js';
+import { HOST } from './host.js';
 import { POLISH_PROMPT, boundedPolishContext, polishPersona } from './polish.js';
 
 const PROMPTS = {
@@ -143,7 +144,7 @@ export function registerBackend(api) {
     } catch (error) {
       if (!signal.aborted) api.log.error('BookWorm request failed:', error);
       const reason = request.timedOut
-        ? `The request reached the ${timeoutSeconds}-second limit. ${isLookup ? 'Try updating or reinstalling the dictionary data.' : isSearch ? 'Check your provider in Lumiverse Settings → Web Search or try narrower terms.' : 'You can increase the wait in book settings.'}`
+        ? `The request reached the ${timeoutSeconds}-second limit. ${isLookup ? 'Try updating or reinstalling the dictionary data.' : isSearch ? `Check your provider in ${HOST.searchSettings} or try narrower terms.` : 'You can increase the wait in book settings.'}`
         : request.cancelled ? 'Stopped. The answer received so far is kept below.'
         : isLookup ? 'The local dictionary could not be read. Update or reinstall BookWorm to restore its bundled data.'
         : error?.message || 'Buggy could not finish this request.';

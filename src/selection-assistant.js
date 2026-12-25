@@ -1,17 +1,17 @@
 import { escapeHtml as esc, renderMarkdown } from './markdown.js';
 import { createRequestId } from './request-id.js';
-import { NATIVE_COMPOSER, selectedKind, replacementFor, preserveCase, setDraft } from './selection.js';
+import { HOST } from './host.js';
+import { selectedKind, replacementFor, preserveCase, setDraft } from './selection.js';
 import { sourceCards } from './source-cards.js';
 import { capturePolishContext, polishIdentity } from './polish.js';
 
-const MESSAGE = '[data-component="MessageContent"], [class*="_prose_"]';
 const OWN = '#bw-selection-helper, #bw-popup-window, #bw-corner-widget';
 export function createSelectionAssistant({ ctx, getComposer, getWidget, getSettings, getConnection, getTheme, bookOpen, openBook, perk }) {
   let panel, snapshot, dismissed, active, timer, debounce, undo, composing = false, revision = 0, epoch = 0, lastScope = '', lastInput;
   let applied = false, answer = '';
   const cache = new Map(), lifetime = new AbortController();
   const on = (el, name, fn) => el.addEventListener(name, fn, { signal: lifetime.signal });
-  const input = () => getComposer()?.querySelector(NATIVE_COMPOSER);
+  const input = () => getComposer()?.querySelector(HOST.input);
   function scope() {
     const host = getComposer();
     const markers = [...(host?.querySelectorAll('[data-spindle-scope^="chat:"]') || [])];
@@ -28,8 +28,8 @@ export function createSelectionAssistant({ ctx, getComposer, getWidget, getSetti
     return s?.origin === 'draft' && s.node.isConnected && s.node === input() && !s.node.readOnly && !s.node.disabled && !composing && s.epoch === epoch && s.revision === revision && s.scope === scope() && s.node.value === s.value;
   }
   function send(payload) {
-    try { Promise.resolve(ctx.sendToBackend(payload)).catch(() => receive({ type: 'bookworm:result', requestId: payload.requestId, error: 'Lumiverse disconnected. Your draft was not changed.' })); }
-    catch { receive({ type: 'bookworm:result', requestId: payload.requestId, error: 'Lumiverse disconnected. Your draft was not changed.' }); }
+    try { Promise.resolve(ctx.sendToBackend(payload)).catch(() => receive({ type: 'bookworm:result', requestId: payload.requestId, error: `${HOST.app} disconnected. Your draft was not changed.` })); }
+    catch { receive({ type: 'bookworm:result', requestId: payload.requestId, error: `${HOST.app} disconnected. Your draft was not changed.` }); }
   }
   function cancel() {
     const previous = active; active = null; clearTimeout(timer);
@@ -68,6 +68,8 @@ export function createSelectionAssistant({ ctx, getComposer, getWidget, getSetti
       ${draft ? '<p class="bw-help-disclosure">Polish develops novel-like prose using your persona, recent chat, and nearby draft text. It keeps the same POV and events, replaces only this selection, and offers Undo.</p>' : ''}
       <form class="bw-help-form" hidden><label for="bw-help-direction"></label><input id="bw-help-direction" maxlength="1000" autocomplete="off"><p class="bw-help-disclosure"></p><button type="submit">Continue</button></form>
       <div class="bw-help-actions"><button type="button" data-help="copy" hidden>Copy result</button><button type="button" data-help="undo" hidden>Undo replacement</button></div>`;
+    // Keep the app's own shortcuts (e.g. Ctrl+Enter) from firing while typing here.
+    panel.onkeydown = e => { if (e.key !== 'Escape') e.stopPropagation(); };
     document.body.append(panel); theme(); perk(true); position();
     // Keep native selection intact when buttons are clicked. Inputs remain focusable.
     panel.onpointerdown = e => { if (e.target.closest('button') && e.pointerType === 'mouse') e.preventDefault(); };
@@ -99,7 +101,7 @@ export function createSelectionAssistant({ ctx, getComposer, getWidget, getSetti
         field.maxLength = action === 'web' ? 500 : 1000;
         field.value = action === 'web' && s.kind === 'word' ? s.text : '';
         field.placeholder = action === 'web' ? 'e.g. Baldur’s Gate mind flayer lore' : action === 'translate' ? 'e.g. French' : 'e.g. A weary cowboy telling the story';
-        form.querySelector('.bw-help-disclosure').textContent = action === 'web' ? 'Uses your configured Lumiverse search provider. No draft or chat context is added.' : draft ? 'AI will replace only the captured selection when complete, if the draft is unchanged. Undo is available. Nothing is sent as a chat message.' : 'Sends the selected passage to your writing model. The result stays here.';
+        form.querySelector('.bw-help-disclosure').textContent = action === 'web' ? `Uses your configured ${HOST.app} search provider. No draft or chat context is added.` : draft ? 'AI will replace only the captured selection when complete, if the draft is unchanged. Undo is available. Nothing is sent as a chat message.' : 'Sends the selected passage to your writing model. The result stays here.';
         form.querySelector('button').textContent = action === 'web' ? 'Search online' : draft ? 'Transform selection' : 'Translate passage';
         field.focus(); position();
       }
@@ -198,8 +200,8 @@ export function createSelectionAssistant({ ctx, getComposer, getWidget, getSetti
       const selection = document.getSelection();
       if (selection && !selection.isCollapsed && selection.rangeCount) {
         const start = selection.anchorNode?.parentElement, end = selection.focusNode?.parentElement;
-        const message = start?.closest(MESSAGE);
-        if (!start?.closest(OWN) && message && message === end?.closest(MESSAGE) && message.isConnected) s = { origin: 'chat', node: message, text: selection.toString(), epoch };
+        const message = start?.closest(HOST.message);
+        if (!start?.closest(OWN) && message && message === end?.closest(HOST.message) && message.isConnected) s = { origin: 'chat', node: message, text: selection.toString(), epoch };
       }
     }
     if (!s?.text.trim()) { dismissed = null; return; }
